@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CEU Certificate Generator — Joshua Expeditions</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; }
+  .wrap { max-width: 660px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #888; margin-bottom: 6px; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0 0 6px; }
+  .subtitle { font-size: 14px; color: #666; margin: 0 0 2rem; }
+  .card { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+  .step-label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #888; margin-bottom: 12px; }
+  .dropzone { border: 1.5px dashed #ccc; border-radius: 10px; padding: 1.5rem 2rem; text-align: center; cursor: pointer; background: #fafafa; transition: all 0.15s; user-select: none; }
+  .dropzone:hover, .dropzone.active { border-color: #4a90d9; background: #f0f7ff; }
+  .dropzone p { margin: 0; font-size: 14px; color: #666; }
+  .file-tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; background: #f5f5f3; border-radius: 8px; font-size: 13px; margin-top: 10px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+  .pill-green { background: #e6f4ea; color: #2d7a3a; }
+  .pill-blue { background: #e8f0fe; color: #1a56db; }
+  .pill-gray { background: #f0f0f0; color: #666; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 8px; border: 0.5px solid #ccc; background: #fff; color: #1a1a1a; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.12s; }
+  .btn:hover { background: #f5f5f3; }
+  .btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 8px; border: none; background: #1a1a1a; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 0.12s; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled, .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sm { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; border: 0.5px solid #ccc; background: #fff; color: #1a1a1a; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .btn-sm:hover { background: #f5f5f3; }
+  .btn-danger { border-color: #fca5a5; color: #dc2626; }
+  .btn-danger:hover { background: #fef2f2; }
+  .cert-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #fafafa; border: 0.5px solid #e0e0e0; margin-bottom: 8px; }
+  .cert-row.linked { background: #f0f7ff; border-color: #bfdbfe; }
+  .name-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 0.5px solid #eee; }
+  .name-row:last-child { border-bottom: none; }
+  input[type=checkbox] { width: 17px; height: 17px; cursor: pointer; accent-color: #1a1a1a; flex-shrink: 0; }
+  input[type=file] { display: none; }
+  .spinner { width: 16px; height: 16px; border: 2px solid #e0e0e0; border-top: 2px solid #1a1a1a; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+  .status-success { background: #e6f4ea; color: #2d7a3a; }
+  .status-error { background: #fef2f2; color: #dc2626; }
+  .status-loading { background: #f5f5f3; color: #444; }
+  .link-box { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #f5f5f3; border-radius: 8px; border: 0.5px solid #e0e0e0; margin-top: 8px; }
+  .link-text { flex: 1; font-size: 12px; color: #666; word-break: break-all; font-family: monospace; }
+  .date-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fafafa; border-radius: 8px; border: 0.5px solid #e0e0e0; margin-bottom: 14px; }
+  .date-row label { font-size: 13px; color: #666; white-space: nowrap; }
+  .date-row input[type=text] { flex: 1; font-size: 14px; padding: 5px 8px; border-radius: 6px; border: 0.5px solid #ccc; background: #fff; color: #1a1a1a; }
+  .name-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font-size: 13px; padding: 3px 10px; border-radius: 20px; background: #f0f0f0; border: 0.5px solid #e0e0e0; }
+  .divider { border: none; border-top: 0.5px solid #eee; margin: 14px 0; }
+  .meta-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .select-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .count-label { font-size: 13px; color: #666; }
+  #loading-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; gap: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div id="loading-screen">
+    <div class="spinner" style="width:24px;height:24px;border-width:3px;border-top-color:#1a1a1a"></div>
+    <p style="color:#666;font-size:14px;margin:0">Loading…</p>
+  </div>
+</div>
+
+<script>
+// ── utilities ────────────────────────────────────────────────────────────────
+
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = () => rej(new Error('Read failed'));
+    r.readAsDataURL(file);
+  });
+}
+
+function b64ToBytes(b64) {
+  return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+}
+
+function bytesToB64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+async function compress(str) {
+  const stream = new CompressionStream('gzip');
+  const writer = stream.writable.getWriter();
+  writer.write(new TextEncoder().encode(str));
+  writer.close();
+  const chunks = [];
+  const reader = stream.readable.getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+  }
+  const total = chunks.reduce((a, c) => a + c.length, 0);
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { merged.set(c, offset); offset += c.length; }
+  return bytesToB64(merged);
+}
+
+async function decompress(b64str) {
+  const bytes = b64ToBytes(b64str);
+  const stream = new DecompressionStream('gzip');
+  const writer = stream.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  const chunks = [];
+  const reader = stream.readable.getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+  }
+  const total = chunks.reduce((a, c) => a + c.length, 0);
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { merged.set(c, offset); offset += c.length; }
+  return new TextDecoder().decode(merged);
+}
+
+async function encodePayload(payload) {
+  return await compress(JSON.stringify(payload));
+}
+
+async function decodePayload(encoded) {
+  return JSON.parse(await decompress(encoded));
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── AI extraction ─────────────────────────────────────────────────────────────
+
+async function extractFromPDF(pdfBase64) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } },
+          { type: 'text', text: `Extract from this traveler list PDF:
+1. All ACTIVE travelers age 21 or older (full names, first + last). Exclude any cancelled travelers.
+2. The trip date range exactly as written (e.g. "10/19/2026 - 10/23/2026")
+
+Return ONLY a JSON object, no markdown, no explanation:
+{"names": ["First Last", ...], "tripDates": "MM/DD/YYYY - MM/DD/YYYY"}
+
+If age is not clearly listed for a person, exclude them. If no dates found, use null.` }
+        ]
+      }]
+    })
+  });
+  const data = await resp.json();
+  const text = data.content?.find(b => b.type === 'text')?.text || '{}';
+  try {
+    const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+    return { names: parsed.names || [], tripDates: parsed.tripDates || '' };
+  } catch { return { names: [], tripDates: '' }; }
+}
+
+// ── PDF generation ────────────────────────────────────────────────────────────
+
+async function generateCertificatePDF(certBase64, recipientName, tripDates) {
+  const { PDFDocument, rgb, StandardFonts } = PDFLib;
+  const pdfDoc = await PDFDocument.load(b64ToBytes(certBase64));
+  const page = pdfDoc.getPages()[0];
+  const { width, height } = page.getSize();
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontReg = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+  // Cover & replace name placeholder
+  const nameY = height - 205.8;
+  const nameCoverH = 50;
+  page.drawRectangle({ x: 150, y: nameY, width: width - 300, height: nameCoverH, color: rgb(1,1,1) });
+  const nameFontSize = 38;
+  const nameW = fontBold.widthOfTextAtSize(recipientName, nameFontSize);
+  page.drawText(recipientName, {
+    x: (width - nameW) / 2, y: nameY + (nameCoverH - nameFontSize) / 2 + 6,
+    size: nameFontSize, font: fontBold, color: rgb(0.13, 0.13, 0.13),
+  });
+
+  // Cover & replace dates
+  if (tripDates) {
+    const dateY = height - 409;
+    page.drawRectangle({ x: 230, y: dateY, width: width - 370, height: 18, color: rgb(1,1,1) });
+    const dateStr = `Dates: ${tripDates}`;
+    const dateW = fontReg.widthOfTextAtSize(dateStr, 11);
+    page.drawText(dateStr, { x: (width - dateW) / 2, y: dateY + 3, size: 11, font: fontReg, color: rgb(0.13, 0.13, 0.13) });
+  }
+
+  return await pdfDoc.save();
+}
+
+async function buildZip(certBase64, names, tripDates, certName) {
+  const zip = new JSZip();
+  for (const name of names) {
+    const pdfBytes = await generateCertificatePDF(certBase64, name, tripDates);
+    zip.file(`${name.replace(/[^a-zA-Z0-9 _-]/g, '').trim()}_Certificate.pdf`, pdfBytes);
+  }
+  return await zip.generateAsync({ type: 'blob' });
+}
+
+// ── REP VIEW ──────────────────────────────────────────────────────────────────
+
+function renderRepView() {
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="eyebrow">Joshua Expeditions</div>
+    <h1>CEU Certificate Generator</h1>
+    <p class="subtitle">Upload a traveler list and certificate templates to generate shareable links for each certificate type.</p>
+
+    <!-- STEP 1 -->
+    <div class="card">
+      <div class="step-label">Step 1 — Traveler list</div>
+      <div class="dropzone" id="dz-traveler">
+        <p>Click or drag the traveler list PDF here</p>
+      </div>
+      <input type="file" id="input-traveler" accept=".pdf" />
+      <div id="traveler-status"></div>
+      <div id="extract-btn-wrap" style="display:none;margin-top:12px"></div>
+      <div id="extract-error" style="color:#dc2626;font-size:13px;margin-top:8px"></div>
+      <div id="extracted-results" style="display:none;margin-top:14px"></div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="card">
+      <div class="step-label">Step 2 — Certificate templates</div>
+      <p id="cert-hint" style="font-size:13px;color:#666;margin:0 0 12px">Upload all certificate PDF templates for this trip. A separate shareable link will be generated for each.</p>
+      <div id="cert-list"></div>
+      <div class="dropzone" id="dz-cert" style="margin-top:0">
+        <p id="dz-cert-label">Click or drag certificate PDF templates here</p>
+      </div>
+      <input type="file" id="input-cert" accept=".pdf" multiple />
+      <p id="cert-step-hint" style="font-size:12px;color:#888;margin-top:10px;display:none">Complete Step 1 first to enable link generation.</p>
+    </div>
+  `;
+
+  let travelerB64 = null;
+  let extractedNames = [];
+  let tripDates = '';
+  let certFiles = {}; // name -> b64
+  let generatedLinks = {}; // name -> url
+
+  // ── traveler dropzone ──
+  const dzT = document.getElementById('dz-traveler');
+  const inputT = document.getElementById('input-traveler');
+
+  dzT.addEventListener('click', () => inputT.click());
+  dzT.addEventListener('dragover', e => { e.preventDefault(); dzT.classList.add('active'); });
+  dzT.addEventListener('dragleave', () => dzT.classList.remove('active'));
+  dzT.addEventListener('drop', e => { e.preventDefault(); dzT.classList.remove('active'); handleTravelerFile(e.dataTransfer.files[0]); });
+  inputT.addEventListener('change', e => handleTravelerFile(e.target.files[0]));
+
+  async function handleTravelerFile(file) {
+    if (!file || file.type !== 'application/pdf') return;
+    travelerB64 = await fileToB64(file);
+    extractedNames = []; tripDates = ''; generatedLinks = {};
+    document.getElementById('traveler-status').innerHTML = `
+      <div class="file-tag"><span>📋</span><span style="flex:1">${file.name}</span><span class="pill pill-green">Loaded</span></div>`;
+    const wrap = document.getElementById('extract-btn-wrap');
+    wrap.style.display = 'block';
+    wrap.innerHTML = `<button class="btn-primary" id="btn-extract">Extract travelers 21+ →</button>`;
+    document.getElementById('btn-extract').addEventListener('click', handleExtract);
+    document.getElementById('extracted-results').style.display = 'none';
+    document.getElementById('extract-error').textContent = '';
+    refreshCertList();
+  }
+
+  async function handleExtract() {
+    const btn = document.getElementById('btn-extract');
+    btn.disabled = true;
+    btn.innerHTML = `<div class="spinner"></div> Extracting…`;
+    document.getElementById('extract-error').textContent = '';
+    try {
+      const result = await extractFromPDF(travelerB64);
+      extractedNames = result.names;
+      tripDates = result.tripDates || '';
+      if (!extractedNames.length) {
+        document.getElementById('extract-error').textContent = 'No active travelers age 21+ found. Verify the PDF includes ages.';
+        btn.disabled = false; btn.innerHTML = 'Extract travelers 21+ →';
+        return;
+      }
+      renderExtractedResults();
+      btn.innerHTML = 'Re-extract names';
+      btn.className = 'btn';
+      btn.disabled = false;
+    } catch(e) {
+      document.getElementById('extract-error').textContent = 'Extraction failed — please try again.';
+      btn.disabled = false; btn.innerHTML = 'Extract travelers 21+ →';
+    }
+    refreshCertList();
+  }
+
+  function renderExtractedResults() {
+    const el = document.getElementById('extracted-results');
+    el.style.display = 'block';
+    el.innerHTML = `
+      <div class="date-row">
+        <label>Trip dates</label>
+        <input type="text" id="trip-dates" placeholder="MM/DD/YYYY - MM/DD/YYYY" value="${tripDates}" />
+        ${tripDates ? '<span class="pill pill-green">Auto-filled</span>' : ''}
+      </div>
+      <div style="font-size:13px;color:#666;margin-bottom:8px">${extractedNames.length} traveler${extractedNames.length !== 1 ? 's' : ''} age 21+ found:</div>
+      <div class="name-chips">${extractedNames.map(n => `<span class="chip">${n}</span>`).join('')}</div>
+    `;
+    document.getElementById('trip-dates').addEventListener('input', e => { tripDates = e.target.value; });
+  }
+
+  // ── cert dropzone ──
+  const dzC = document.getElementById('dz-cert');
+  const inputC = document.getElementById('input-cert');
+
+  dzC.addEventListener('click', () => inputC.click());
+  dzC.addEventListener('dragover', e => { e.preventDefault(); dzC.classList.add('active'); });
+  dzC.addEventListener('dragleave', () => dzC.classList.remove('active'));
+  dzC.addEventListener('drop', e => { e.preventDefault(); dzC.classList.remove('active'); handleCertFiles(Array.from(e.dataTransfer.files)); });
+  inputC.addEventListener('change', e => handleCertFiles(Array.from(e.target.files)));
+
+  async function handleCertFiles(files) {
+    for (const f of files) {
+      if (f.type !== 'application/pdf') continue;
+      const name = f.name.replace(/\.pdf$/i, '');
+      if (!certFiles[name]) certFiles[name] = await fileToB64(f);
+    }
+    refreshCertList();
+    document.getElementById('dz-cert-label').textContent = '+ Add more certificate templates';
+    document.getElementById('cert-hint').style.display = 'none';
+  }
+
+  function refreshCertList() {
+    const list = document.getElementById('cert-list');
+    const names = Object.keys(certFiles);
+    const hasNames = extractedNames.length > 0;
+
+    document.getElementById('cert-step-hint').style.display = (!hasNames && names.length > 0) ? 'block' : 'none';
+
+    list.innerHTML = names.map(name => {
+      const link = generatedLinks[name];
+      return `
+        <div class="cert-row ${link ? 'linked' : ''}" id="cert-row-${CSS.escape(name)}">
+          <span style="font-size:16px">🏅</span>
+          <span style="flex:1;font-size:14px;font-weight:500">${name}</span>
+          ${hasNames && !link ? `<button class="btn-sm" onclick="window._generateLink('${name}')">Generate link →</button>` : ''}
+          ${link ? `<button class="btn-sm" data-copy="${name}" onclick="window._copyLink('${name}')">Copy link</button>` : ''}
+          <button class="btn-sm btn-danger" onclick="window._removeCert('${name}')">Remove</button>
+        </div>
+        ${link ? `
+          <div class="link-box" style="margin-bottom:10px">
+            <input type="text" readonly value="${link}" onclick="this.select()" style="flex:1;font-size:11px;font-family:monospace;border:none;background:transparent;color:#666;outline:none;cursor:text;min-width:0" />
+            <button class="btn-sm" data-copy="${name}" onclick="window._copyLink('${name}')">Copy</button>
+          </div>` : ''}
+      `;
+    }).join('');
+  }
+
+  window._generateLink = async (name) => {
+    const btn = document.querySelector(`#cert-row-${CSS.escape(name)} .btn-sm`);
+    if (btn) { btn.disabled = true; btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px"></div> Building…'; }
+    const payload = { certName: name, certB64: certFiles[name], names: extractedNames, tripDates };
+    const encoded = await encodePayload(payload);
+    generatedLinks[name] = `${window.location.origin}${window.location.pathname}?view=contact&data=${encoded}`;
+    refreshCertList();
+  };
+
+  window._copyLink = (name) => {
+    const url = generatedLinks[name];
+    // Try modern clipboard API first, fall back to textarea method
+    const doCopy = () => {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).catch(doCopy);
+    } else {
+      doCopy();
+    }
+    const btns = document.querySelectorAll(`[data-copy="${name}"]`);
+    btns.forEach(btn => { btn.textContent = '✓ Copied!'; btn.style.color = '#2d7a3a'; });
+    setTimeout(() => btns.forEach(btn => { btn.textContent = 'Copy link'; btn.style.color = ''; }), 2000);
+  };
+
+  window._removeCert = (name) => {
+    delete certFiles[name];
+    delete generatedLinks[name];
+    refreshCertList();
+    if (!Object.keys(certFiles).length) {
+      document.getElementById('dz-cert-label').textContent = 'Click or drag certificate PDF templates here';
+      document.getElementById('cert-hint').style.display = 'block';
+    }
+  };
+}
+
+// ── CONTACT VIEW ──────────────────────────────────────────────────────────────
+
+async function renderContactView(encoded) {
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="eyebrow">Joshua Expeditions</div>
+    <h1>CEU Certificate Selection</h1>
+    <p class="subtitle">Select the travelers who should receive a certificate, then download your ZIP.</p>
+    <div id="contact-loading" class="status-bar status-loading"><div class="spinner"></div> Loading certificate data…</div>
+    <div id="contact-body" style="display:none"></div>
+  `;
+
+  let payload;
+  try {
+    payload = await decodePayload(encoded);
+  } catch {
+    document.getElementById('contact-loading').outerHTML = `<div class="status-bar status-error">This link appears to be invalid or corrupted. Please request a new one.</div>`;
+    return;
+  }
+
+  document.getElementById('contact-loading').style.display = 'none';
+  const body = document.getElementById('contact-body');
+  body.style.display = 'block';
+
+  let checkedNames = new Set(payload.names);
+
+  function render() {
+    const selectedCount = checkedNames.size;
+    body.innerHTML = `
+      <div class="card">
+        <div class="meta-pills">
+          <span class="pill pill-blue" style="font-size:13px;padding:4px 12px">🏅 ${payload.certName}</span>
+          ${payload.tripDates ? `<span class="pill pill-gray" style="font-size:13px;padding:4px 12px">📅 ${payload.tripDates}</span>` : ''}
+        </div>
+        <div class="select-bar">
+          <span class="count-label">${selectedCount} of ${payload.names.length} selected</span>
+          <button class="btn-sm" id="btn-toggle-all">${selectedCount === payload.names.length ? 'Deselect all' : 'Select all'}</button>
+        </div>
+        ${payload.names.map(n => `
+          <div class="name-row">
+            <input type="checkbox" ${checkedNames.has(n) ? 'checked' : ''} data-name="${n}" />
+            <span style="font-size:14px;flex:1">${n}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="card">
+        <div id="gen-status"></div>
+        <button class="btn-primary" id="btn-generate" ${selectedCount === 0 ? 'disabled' : ''}>
+          Download ${selectedCount} certificate${selectedCount !== 1 ? 's' : ''} as ZIP
+        </button>
+      </div>
+    `;
+
+    document.getElementById('btn-toggle-all').addEventListener('click', () => {
+      if (checkedNames.size === payload.names.length) checkedNames.clear();
+      else checkedNames = new Set(payload.names);
+      render();
+    });
+
+    body.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) checkedNames.add(cb.dataset.name);
+        else checkedNames.delete(cb.dataset.name);
+        render();
+      });
+    });
+
+    document.getElementById('btn-generate').addEventListener('click', async () => {
+      const selected = [...checkedNames];
+      if (!selected.length) return;
+      const btn = document.getElementById('btn-generate');
+      const status = document.getElementById('gen-status');
+      btn.disabled = true;
+      status.innerHTML = `<div class="status-bar status-loading"><div class="spinner"></div> Generating ${selected.length} certificate${selected.length !== 1 ? 's' : ''}…</div>`;
+      try {
+        const zip = await buildZip(payload.certB64, selected, payload.tripDates, payload.certName);
+        downloadBlob(zip, `${payload.certName}_Certificates.zip`);
+        status.innerHTML = `<div class="status-bar status-success">✓ ZIP downloaded — ${selected.length} certificate${selected.length !== 1 ? 's' : ''} ready.</div>`;
+        btn.disabled = false;
+        btn.textContent = `Download ${selected.length} certificate${selected.length !== 1 ? 's' : ''} as ZIP`;
+      } catch {
+        status.innerHTML = `<div class="status-bar status-error">Something went wrong. Please try again.</div>`;
+        btn.disabled = false;
+      }
+    });
+  }
+
+  render();
+}
+
+// ── ROUTER ────────────────────────────────────────────────────────────────────
+
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('view') === 'contact' && params.get('data')) {
+    renderContactView(params.get('data'));
+  } else {
+    renderRepView();
+  }
+});
+</script>
+</body>
+</html>
